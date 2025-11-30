@@ -1,0 +1,230 @@
+<!--  
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Advanced To Do List App</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      background: #f9f9f9;
+      margin: 0;
+      padding: 20px;
+    }
+    .app {
+      max-width: 1200px;
+      margin: auto;
+    }
+    .task-input {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+    .task-input input,
+    .task-input select,
+    .task-input button {
+      padding: 10px;
+      font-size: 1rem;
+    }
+    .task-input button {
+      background-color: #337aff;
+      color: white;
+      border: none;
+      cursor: pointer;
+    }
+    .columns {
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .column {
+      flex: 1;
+      background: white;
+      padding: 15px;
+      border-radius: 10px;
+      min-width: 250px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+    }
+    .column h2 {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .task {
+      background: #f1f1f1;
+      padding: 10px;
+      margin-top: 10px;
+      border-radius: 8px;
+      position: relative;
+      cursor: grab;
+    }
+    .label {
+      background: gold;
+      padding: 3px 8px;
+      display: inline-block;
+      margin-top: 5px;
+      border-radius: 5px;
+      font-size: 0.85rem;
+    }
+    .priority {
+      position: absolute;
+      top: 5px;
+      right: 5px;
+      font-size: 0.8rem;
+    }
+    .actions {
+      margin-top: 5px;
+    }
+    .actions button {
+      margin-right: 5px;
+      background: none;
+      border: none;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="task-input">
+      <input type="text" id="taskText" placeholder="Enter your task" />
+      <input type="text" id="taskLabel" placeholder="Label (e.g., ReactJS)" />
+      <select id="taskPriority">
+        <option value="Low">Low 🔵</option>
+        <option value="Medium">Medium 🟡</option>
+        <option value="High">High 🔴</option>
+      </select>
+      <input type="date" id="taskDue" />
+      <select id="taskStatus"></select>
+      <button onclick="addTask()">+ Add Task</button>
+      <button onclick="createColumn()">+ New Column</button>
+    </div>
+
+    <div class="columns" id="columnsContainer">
+      <div class="column" id="todo">
+        <h2>🌟 Step 1: Job Search & Interview calls 💼💰🤝</h2>
+      </div>
+      <div class="column" id="doing">
+        <h2>🔥Step 2:Interview Prep & Skill Growth 📚📖📝</h2>
+      </div>
+      <div class="column" id="done">
+        <h2>✅ Step 3:Face & Crack Interviews 💪🏆🎉</h2>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      loadTasks();
+      updateStatusOptions();
+      enableDragAndDrop();
+    });
+
+    function updateStatusOptions() {
+      const statusSelect = document.getElementById("taskStatus");
+      statusSelect.innerHTML = "";
+      document.querySelectorAll(".column").forEach(col => {
+        const opt = document.createElement("option");
+        opt.value = col.id;
+        opt.textContent = col.querySelector("h2").textContent;
+        statusSelect.appendChild(opt);
+      });
+    }
+
+    function addTask() {
+      const taskText = document.getElementById("taskText").value;
+      const taskLabel = document.getElementById("taskLabel").value;
+      const taskPriority = document.getElementById("taskPriority").value;
+      const taskDue = document.getElementById("taskDue").value;
+      const taskStatus = document.getElementById("taskStatus").value;
+
+      if (!taskText.trim()) return;
+
+      const task = { text: taskText, label: taskLabel, priority: taskPriority, due: taskDue, id: Date.now() };
+      const column = document.getElementById(taskStatus);
+      column.appendChild(createTaskElement(task));
+
+      saveTask(task, taskStatus);
+      document.getElementById("taskText").value = "";
+      document.getElementById("taskLabel").value = "";
+      document.getElementById("taskDue").value = "";
+    }
+
+    function createTaskElement(task) {
+      const div = document.createElement("div");
+      div.className = "task";
+      div.draggable = true;
+      div.dataset.id = task.id;
+      div.innerHTML = `
+        <div contenteditable="true">${task.text}</div>
+        <div class="label">${task.label}</div>
+        <div class="priority">${task.priority}</div>
+        <div class="due">Due: ${task.due}</div>
+        <div class="actions">
+          <button onclick="deleteTask(${task.id})">🗑️</button>
+        </div>
+      `;
+      div.addEventListener("dragstart", dragStart);
+      return div;
+    }
+
+    function deleteTask(id) {
+      document.querySelector(`[data-id='${id}']`).remove();
+      localStorage.removeItem(id);
+    }
+
+    function saveTask(task, columnId) {
+      localStorage.setItem(task.id, JSON.stringify({ ...task, columnId }));
+    }
+
+    function loadTasks() {
+      Object.keys(localStorage).forEach(key => {
+        const data = JSON.parse(localStorage.getItem(key));
+        const column = document.getElementById(data.columnId);
+        if (column) {
+          column.appendChild(createTaskElement(data));
+        }
+      });
+    }
+
+    function enableDragAndDrop() {
+      document.querySelectorAll(".column").forEach(col => {
+        col.addEventListener("dragover", e => e.preventDefault());
+        col.addEventListener("drop", e => {
+          const id = e.dataTransfer.getData("text/plain");
+          const task = document.querySelector(`[data-id='${id}']`);
+          if (task) {
+            col.appendChild(task);
+            const data = JSON.parse(localStorage.getItem(id));
+            localStorage.setItem(id, JSON.stringify({ ...data, columnId: col.id }));
+          }
+        });
+      });
+    }
+
+    function dragStart(e) {
+      e.dataTransfer.setData("text/plain", e.target.dataset.id);
+    }
+
+    function createColumn() {
+      const name = prompt("Enter column name:");
+      if (!name) return;
+
+      const id = name.toLowerCase().replace(/\s+/g, "-");
+      const col = document.createElement("div");
+      col.className = "column";
+      col.id = id;
+      col.innerHTML = `<h2>${name}</h2>`;
+      document.getElementById("columnsContainer").appendChild(col);
+
+      updateStatusOptions();
+      enableDragAndDrop();
+    }
+  </script>
+</body>
+</html>
+
+
+-->

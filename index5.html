@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Advanced To Do List App</title>
+  <style>
+    :root {
+      --bg-light: #f9f9f9;
+      --bg-dark: #121212;
+      --text-light: #000;
+      --text-dark: #fff;
+      --card-bg-light: #fff;
+      --card-bg-dark: #1e1e1e;
+      --task-bg-light: #f1f1f1;
+      --task-bg-dark: #2c2c2c;
+      --accent: #337aff;
+    }
+    body {
+      font-family: sans-serif;
+      background: var(--bg-light);
+      color: var(--text-light);
+      margin: 0;
+      padding: 20px;
+      transition: all 0.3s ease;
+    }
+    body.dark {
+      background: var(--bg-dark);
+      color: var(--text-dark);
+    }
+    .app {
+      max-width: 1200px;
+      margin: auto;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .task-input {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+    .task-input input,
+    .task-input select,
+    .task-input button {
+      padding: 10px;
+      font-size: 1rem;
+    }
+    .task-input button {
+      background-color: var(--accent);
+      color: white;
+      border: none;
+      cursor: pointer;
+    }
+    .columns {
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .column {
+      flex: 1;
+      background: var(--card-bg-light);
+      padding: 15px;
+      border-radius: 10px;
+      min-width: 250px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+      transition: background 0.3s ease;
+    }
+    body.dark .column {
+      background: var(--card-bg-dark);
+    }
+    .column h2 {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .task {
+      background: var(--task-bg-light);
+      padding: 10px;
+      margin-top: 10px;
+      border-radius: 8px;
+      position: relative;
+      cursor: grab;
+      transition: background 0.3s ease;
+    }
+    body.dark .task {
+      background: var(--task-bg-dark);
+    }
+    .label {
+      padding: 3px 8px;
+      display: inline-block;
+      margin-top: 5px;
+      border-radius: 5px;
+      font-size: 0.85rem;
+    }
+    .priority.High {
+      color: red;
+    }
+    .priority.Medium {
+      color: orange;
+    }
+    .priority.Low {
+      color: blue;
+    }
+    .actions {
+      margin-top: 5px;
+    }
+    .actions button {
+      margin-right: 5px;
+      background: none;
+      border: none;
+      cursor: pointer;
+    }
+    .dashboard {
+      margin-top: 30px;
+    }
+    .tag-filter {
+      margin-top: 10px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .tag-filter input {
+      padding: 5px;
+    }
+    @media (max-width: 768px) {
+      .columns {
+        flex-direction: column;
+      }
+      .header, .task-input {
+        flex-direction: column;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <h1>To Do List App</h1>
+      <button onclick="toggleDarkMode()">🌙 Toggle Dark Mode</button>
+      <button onclick="downloadCSV()">📄 Export CSV</button>
+    </div>
+    <div class="task-input">
+      <input type="text" id="taskText" placeholder="Enter your task" />
+      <input type="text" id="taskLabel" placeholder="Label / Tag" />
+      <input type="text" id="taskTags" placeholder="Tags (comma separated)" />
+      <select id="taskPriority">
+        <option value="Low">Low 🔵</option>
+        <option value="Medium">Medium 🟡</option>
+        <option value="High">High 🔴</option>
+      </select>
+      <input type="date" id="taskDue" />
+      <input type="time" id="taskReminder" />
+      <select id="taskStatus"></select>
+      <button onclick="addTask()">+ Add Task</button>
+      <button onclick="createColumn()">+ New Column</button>
+      <button onclick="sortTasks()">Sort by Priority</button>
+    </div>
+    <div class="tag-filter">
+      <input type="text" id="tagSearch" placeholder="Filter by tag" oninput="filterByTag()" />
+    </div>
+    <div class="columns" id="columnsContainer">
+      <div class="column" id="todo">
+        <h2>To Do</h2>
+      </div>
+      <div class="column" id="doing">
+        <h2>Doing</h2>
+      </div>
+      <div class="column" id="done">
+        <h2>Done</h2>
+      </div>
+    </div>
+    <div class="dashboard">
+      <h3>Progress Tracker</h3>
+      <p id="progressStatus">Completed: 0 | Pending: 0</p>
+    </div>
+  </div>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      loadTasks();
+      updateStatusOptions();
+      enableDragAndDrop();
+      updateProgress();
+    });
+
+    function toggleDarkMode() {
+      document.body.classList.toggle("dark");
+    }
+
+    function updateStatusOptions() {
+      const statusSelect = document.getElementById("taskStatus");
+      statusSelect.innerHTML = "";
+      document.querySelectorAll(".column").forEach(col => {
+        const opt = document.createElement("option");
+        opt.value = col.id;
+        opt.textContent = col.querySelector("h2").textContent;
+        statusSelect.appendChild(opt);
+      });
+    }
+
+    function addTask() {
+      const taskText = document.getElementById("taskText").value;
+      const taskLabel = document.getElementById("taskLabel").value;
+      const taskPriority = document.getElementById("taskPriority").value;
+      const taskDue = document.getElementById("taskDue").value;
+      const taskTags = document.getElementById("taskTags").value;
+      const taskReminder = document.getElementById("taskReminder").value;
+      const taskStatus = document.getElementById("taskStatus").value;
+
+      if (!taskText.trim()) return;
+
+      const task = {
+        text: taskText,
+        label: taskLabel,
+        priority: taskPriority,
+        due: taskDue,
+        tags: taskTags.split(",").map(t => t.trim()),
+        reminder: taskReminder,
+        id: Date.now()
+      };
+      const column = document.getElementById(taskStatus);
+      column.appendChild(createTaskElement(task));
+      saveTask(task, taskStatus);
+      updateProgress();
+      scheduleReminder(task);
+
+      document.getElementById("taskText").value = "";
+      document.getElementById("taskLabel").value = "";
+      document.getElementById("taskDue").value = "";
+      document.getElementById("taskTags").value = "";
+    }
+
+    function createTaskElement(task) {
+      const div = document.createElement("div");
+      div.className = "task";
+      div.draggable = true;
+      div.dataset.id = task.id;
+      div.innerHTML = `
+        <div contenteditable="true">${task.text}</div>
+        <div class="label">${task.label}</div>
+        <div class="priority ${task.priority}">${task.priority}</div>
+        <div class="due">Due: ${task.due}</div>
+        <div class="tags">Tags: ${task.tags.join(", ")}</div>
+        <div class="actions">
+          <button onclick="deleteTask(${task.id})">🗑️</button>
+        </div>
+      `;
+      div.addEventListener("dragstart", dragStart);
+      return div;
+    }
+
+    function deleteTask(id) {
+      document.querySelector(`[data-id='${id}']`).remove();
+      localStorage.removeItem(id);
+      updateProgress();
+    }
+
+    function saveTask(task, columnId) {
+      localStorage.setItem(task.id, JSON.stringify({ ...task, columnId }));
+    }
+
+    function loadTasks() {
+      Object.keys(localStorage).forEach(key => {
+        const data = JSON.parse(localStorage.getItem(key));
+        const column = document.getElementById(data.columnId);
+        if (column) {
+          column.appendChild(createTaskElement(data));
+        }
+      });
+    }
+
+    function enableDragAndDrop() {
+      document.querySelectorAll(".column").forEach(col => {
+        col.addEventListener("dragover", e => e.preventDefault());
+        col.addEventListener("drop", e => {
+          const id = e.dataTransfer.getData("text/plain");
+          const task = document.querySelector(`[data-id='${id}']`);
+          if (task) {
+            col.appendChild(task);
+            const data = JSON.parse(localStorage.getItem(id));
+            localStorage.setItem(id, JSON.stringify({ ...data, columnId: col.id }));
+            updateProgress();
+          }
+        });
+      });
+    }
+
+    function dragStart(e) {
+      e.dataTransfer.setData("text/plain", e.target.dataset.id);
+    }
+
+    function createColumn() {
+      const name = prompt("Enter column name:");
+      if (!name) return;
+      const id = name.toLowerCase().replace(/\s+/g, "-");
+      const col = document.createElement("div");
+      col.className = "column";
+      col.id = id;
+      col.innerHTML = `<h2>${name}</h2>`;
+      document.getElementById("columnsContainer").appendChild(col);
+      updateStatusOptions();
+      enableDragAndDrop();
+    }
+
+    function updateProgress() {
+      const total = document.querySelectorAll(".task").length;
+      const done = document.querySelectorAll("#done .task").length;
+      const pending = total - done;
+      document.getElementById("progressStatus").textContent = `Completed: ${done} | Pending: ${pending}`;
+    }
+
+    function sortTasks() {
+      document.querySelectorAll(".column").forEach(col => {
+        const tasks = [...col.querySelectorAll(".task")];
+        tasks.sort((a, b) => {
+          const pA = a.querySelector(".priority").textContent;
+          const pB = b.querySelector(".priority").textContent;
+          const priorityOrder = { High: 3, Medium: 2, Low: 1 };
+          return priorityOrder[pB] - priorityOrder[pA];
+        });
+        tasks.forEach(t => col.appendChild(t));
+      });
+    }
+
+    function filterByTag() {
+      const tag = document.getElementById("tagSearch").value.toLowerCase();
+      document.querySelectorAll(".task").forEach(task => {
+        const tags = task.querySelector(".tags")?.textContent.toLowerCase() || "";
+        task.style.display = tags.includes(tag) ? "block" : "none";
+      });
+    }
+
+    function downloadCSV() {
+      let csv = "Task,Label,Priority,Due,Tags\n";
+      document.querySelectorAll(".task").forEach(task => {
+        const text = task.children[0].textContent;
+        const label = task.querySelector(".label")?.textContent || "";
+        const priority = task.querySelector(".priority")?.textContent || "";
+        const due = task.querySelector(".due")?.textContent.replace("Due: ", "") || "";
+        const tags = task.querySelector(".tags")?.textContent.replace("Tags: ", "") || "";
+        csv += `${text},${label},${priority},${due},${tags}\n`;
+      });
+      const blob = new Blob([csv], { type: "text/csv" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "tasks.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function scheduleReminder(task) {
+      if (!task.reminder) return;
+      const now = new Date();
+      const due = new Date(`${task.due}T${task.reminder}`);
+      const timeUntil = due - now;
+      if (timeUntil > 0) {
+        setTimeout(() => {
+          alert(`Reminder: ${task.text}`);
+        }, timeUntil);
+      }
+    }
+  </script>
+</body>
+</html>
